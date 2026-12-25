@@ -128,15 +128,33 @@ app.get("/deliver", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
     if (!user) return res.send("Couldn't identify that chatter.");
+
     const record = await ensureUser(user);
+
     if (!record.pregnancy_started_at) {
       return res.send(`@${record.username}, no pregnancy to deliver! Use !getpregnant first. 🤰`);
     }
+
     const p = progress(record.pregnancy_started_at);
+
     if (!p.complete) {
       return res.send(`🚫 @${record.username}, not yet! You're ${p.months} month(s), ${p.days} day(s), ${p.hours} hour(s) pregnant. Delivery unlocks at 9 months. 👶`);
     }
-    // Atomic update prevents two simultaneous delivery requests counting twice.
+
+    const isSubscriber = await isTwitchSubscriber(user.id);
+
+    const randomNames = [
+      "Luna", "Poppy", "Mochi", "Daisy", "Clover",
+      "Pickles", "Waffles", "Noodle", "Biscuit", "Tater Tot",
+      "Zephyr", "Onyx", "Rune", "Echo", "Solstice",
+      "Bubbles", "Sprout", "Tofu", "Peaches", "Muffin",
+      "Goblin", "Beans", "Crumpet", "Jellybean", "Button"
+    ];
+
+    const randomName = randomNames[
+      Math.floor(Math.random() * randomNames.length)
+    ];
+
     const result = await pool.query(
       `UPDATE chatters
        SET pregnancy_started_at = NULL, babies = babies + 1
@@ -144,17 +162,32 @@ app.get("/deliver", auth, async (req, res, next) => {
        RETURNING username, babies`,
       [user.id]
     );
+
     if (!result.rowCount) {
       return res.send(`@${record.username}, that pregnancy has already been delivered. 🤱`);
     }
+
     const updated = result.rows[0];
-        await pool.query(
-      `INSERT INTO baby_names (twitch_id, baby_number, baby_name)
-       VALUES ($1, $2, NULL)
+
+    await pool.query(
+      `INSERT INTO baby_names
+       (twitch_id, baby_number, baby_name, can_custom_name)
+       VALUES ($1, $2, $3, $4)
        ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
-      [user.id, updated.babies]
+      [
+        user.id,
+        updated.babies,
+        isSubscriber ? null : randomName,
+        isSubscriber
+      ]
     );
-    return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! Lifetime baby count: ${updated.babies}. Name your newborn with !namebaby <name> 🎀 Ready to get pregnant again? !getpregnant 🤱`);
+
+    if (isSubscriber) {
+      return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! 💖 Subscriber perk unlocked: choose your baby's name with !namebaby <name> 🎀 Ready to get pregnant again? !getpregnant 🤱`);
+    }
+
+    return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}, named ${randomName}! 🎲 Ready to get pregnant again? !getpregnant 🤱`);
+
   } catch (err) { next(err); }
 });
 
