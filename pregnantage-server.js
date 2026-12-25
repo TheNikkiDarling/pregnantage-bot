@@ -316,6 +316,22 @@ async function start() {
       PRIMARY KEY (twitch_id, baby_number)
     )
   `);
+  await pool.query(`
+  CREATE TABLE IF NOT EXISTS twitch_auth (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    access_token TEXT NOT NULL,
+    refresh_token TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    broadcaster_id TEXT NOT NULL
+  )
+`);
+
+await pool.query(`
+  CREATE TABLE IF NOT EXISTS twitch_oauth_states (
+    state TEXT PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )
+`);
   app.listen(PORT, () => console.log(`Pregnantage API listening on port ${PORT}`));
 }
 
