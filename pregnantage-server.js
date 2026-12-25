@@ -292,7 +292,126 @@ app.get("/babycount", auth, async (req, res, next) => {
 });
 
 app.get("/", (_req, res) => res.send("Pregnantage API is running. 🤰"));
+app.get("/auth/twitch", async (req, res, next) => {
+  try {
+    const clientId = process.env.TWITCH_CLIENT_ID;
+    const redirectUri = "https://pregnantage-bot.onrender.com/auth/twitch/callback";
 
+    if (!clientId) {
+      return res.send("Twitch Client ID is missing.");
+    }
+
+    const state = crypto.randomBytes(32).toString("hex");
+
+    await pool.query(
+      `INSERT INTO twitch_oauth_states (state) VALUES ($1)`,
+      [state]
+    );
+
+    const twitchUrl = new URL("https://id.twitch.tv/oauth2/authorize");
+    twitchUrl.searchParams.set("client_id", clientId);
+    twitchUrl.searchParams.set("redirect_uri", redirectUri);
+    twitchUrl.searchParams.set("response_type", "code");
+    twitchUrl.searchParams.set("scope", "channel:read:subscriptions");
+    twitchUrl.searchParams.set("state", state);
+
+    return res.redirect(twitchUrl.toString());
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/auth/twitch/callback", async (req, res, next) => {
+  try {
+    const code = String(req.query.code || "");
+    const state = String(req.query.state || "");
+    const redirectUri = "https://pregnantage-bot.onrender.com/auth/twitch/callback";
+
+    if (!code || !state) {
+      return res.send("Twitch authorization was not completed.");
+    }
+
+    const stateResult = await pool.query(
+      `DELETE FROM twitch_oauth_states
+       WHERE state = $1
+       AND created_at > NOW() - INTERVAL '10 minutes'
+       RETURNING state`,
+      [state]
+    );
+
+    if (!stateResult.rowCount) {
+      return res.send("Authorization expired or invalid. Please try again.");
+    }
+
+    const tokenResponse = await fetch(
+      "https://id.twitch.tv/oauth2/token",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: new URLSearchParams({
+          client_id: process.env.TWITCH_CLIENT_ID,
+          client_secret: process.env.TWITCH_CLIENT_SECRET,
+          code,
+          grant_type: "authorization_code",
+          redirect_uri: redirectUri
+        })
+      }
+    );
+
+    const tokens = await tokenResponse.json();
+
+    if (!tokenResponse.ok) {
+      console.error("Twitch token exchange failed.");
+      return res.send("Twitch authorization failed. Please try again.");
+    }
+
+    if (!tokens.scope || !tokens.scope.includes("channel:read:subscriptions")) {
+      return res.send("The required Twitch subscription permission was not granted.");
+    }
+
+    const userResponse = await fetch(
+      "https://api.twitch.tv/helix/users",
+      {
+        headers: {
+          "Client-ID": process.env.TWITCH_CLIENT_ID,
+          "Authorization": `Bearer ${tokens.access_token}`
+        }
+      }
+    );
+
+    const userData = await userResponse.json();
+
+    if (!userResponse.ok || !userData.data || !userData.data.length) {
+      console.error("Could not verify Twitch broadcaster.");
+      return res.send("Could not verify your Twitch account.");
+    }
+
+    const broadcasterId = userData.data[0].id;
+
+    await pool.query(
+      `INSERT INTO twitch_auth
+       (id, access_token, refresh_token, expires_at, broadcaster_id)
+       VALUES (1, $1, $2, NOW() + ($3 * INTERVAL '1 second'), $4)
+       ON CONFLICT (id) DO UPDATE SET
+         access_token = EXCLUDED.access_token,
+         refresh_token = EXCLUDED.refresh_token,
+         expires_at = EXCLUDED.expires_at,
+         broadcaster_id = EXCLUDED.broadcaster_id`,
+      [
+        tokens.access_token,
+        tokens.refresh_token,
+        tokens.expires_in,
+        broadcasterId
+      ]
+    );
+
+    return res.send("🎉 Pregnantage is successfully connected to Twitch! You can close this page.");
+  } catch (err) {
+    next(err);
+  }
+});
 app.use((err, _req, res, _next) => {
   console.error("Pregnantage request failed:", err.message);
   res.status(500).send("The baby database had a hiccup. Please try again in a moment. 🍼");
