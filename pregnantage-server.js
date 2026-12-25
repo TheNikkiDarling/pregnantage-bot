@@ -154,7 +154,7 @@ app.get("/deliver", auth, async (req, res, next) => {
        ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
       [user.id, updated.babies]
     );
-    return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! Lifetime baby count: ${updated.babies}. Ready to get pregnant again? !getpregnant 🤱`);
+    return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! Lifetime baby count: ${updated.babies}. Name your newborn with !namebaby <name> 🎀 Ready to get pregnant again? !getpregnant 🤱`);
   } catch (err) { next(err); }
 });
 
