@@ -292,6 +292,58 @@ app.get("/babycount", auth, async (req, res, next) => {
 });
 
 app.get("/", (_req, res) => res.send("Pregnantage API is running. 🤰"));
+async function getTwitchAccessToken() {
+  const result = await pool.query(
+    `SELECT * FROM twitch_auth WHERE id = 1`
+  );
+
+  if (!result.rowCount) {
+    throw new Error("Twitch account is not connected.");
+  }
+
+  const auth = result.rows[0];
+
+  if (new Date(auth.expires_at).getTime() > Date.now() + 5 * 60 * 1000) {
+    return auth.access_token;
+  }
+
+  const response = await fetch(
+    "https://id.twitch.tv/oauth2/token",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: auth.refresh_token,
+        client_id: process.env.TWITCH_CLIENT_ID,
+        client_secret: process.env.TWITCH_CLIENT_SECRET
+      })
+    }
+  );
+
+  const tokens = await response.json();
+
+  if (!response.ok) {
+    throw new Error("Twitch token refresh failed.");
+  }
+
+  await pool.query(
+    `UPDATE twitch_auth
+     SET access_token = $1,
+         refresh_token = $2,
+         expires_at = NOW() + ($3 * INTERVAL '1 second')
+     WHERE id = 1`,
+    [
+      tokens.access_token,
+      tokens.refresh_token || auth.refresh_token,
+      tokens.expires_in
+    ]
+  );
+
+  return tokens.access_token;
+}
 app.get("/auth/twitch", async (req, res, next) => {
   try {
     const clientId = process.env.TWITCH_CLIENT_ID;
