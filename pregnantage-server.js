@@ -344,6 +344,39 @@ async function getTwitchAccessToken() {
 
   return tokens.access_token;
 }
+async function isTwitchSubscriber(userId) {
+  const token = await getTwitchAccessToken();
+
+  const authResult = await pool.query(
+    `SELECT broadcaster_id FROM twitch_auth WHERE id = 1`
+  );
+
+  if (!authResult.rowCount) {
+    throw new Error("Twitch account is not connected.");
+  }
+
+  const url = new URL("https://api.twitch.tv/helix/subscriptions");
+  url.searchParams.set("broadcaster_id", authResult.rows[0].broadcaster_id);
+  url.searchParams.set("user_id", String(userId));
+
+  const response = await fetch(url, {
+    headers: {
+      "Client-ID": process.env.TWITCH_CLIENT_ID,
+      "Authorization": `Bearer ${token}`
+    }
+  });
+
+  if (response.status === 401) {
+    throw new Error("Twitch authorization needs to be reconnected.");
+  }
+
+  if (!response.ok) {
+    throw new Error("Twitch subscription check failed.");
+  }
+
+  const data = await response.json();
+  return Array.isArray(data.data) && data.data.length > 0;
+}
 app.get("/auth/twitch", async (req, res, next) => {
   try {
     const clientId = process.env.TWITCH_CLIENT_ID;
