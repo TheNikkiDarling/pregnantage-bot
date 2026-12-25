@@ -53,74 +53,72 @@ async function ensureUser({ id, name }) {
   return result.rows[0];
 }
 
-// Calendar-month pregnancy: due date is exactly 9 months after start date.
+// Nine-day pregnancy: delivery unlocks exactly 9 days after start date.
 function dueDate(startedAt) {
-  const date = new Date(startedAt);
-  const originalDay = date.getDate();
-  date.setDate(1);
-  date.setMonth(date.getMonth() + 9);
-  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-  date.setDate(Math.min(originalDay, lastDay));
-  return date;
+  return new Date(new Date(startedAt).getTime() + 9 * 24 * 60 * 60 * 1000);
 }
 
 function progress(startedAt) {
   const start = new Date(startedAt);
   const now = new Date();
   const due = dueDate(startedAt);
-  if (now >= due) return { complete: true, months: 9, days: 0, hours: 0, due };
 
-  let months = (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth();
-  const anchor = new Date(start);
-  anchor.setDate(1);
-  anchor.setMonth(anchor.getMonth() + months);
-  const startDay = start.getDate();
-  const anchorLastDay = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate();
-  anchor.setDate(Math.min(startDay, anchorLastDay));
-  if (anchor > now) {
-    months--;
-    anchor.setDate(1);
-    anchor.setMonth(anchor.getMonth() + months);
-    anchor.setDate(Math.min(startDay, new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate()));
-  }
+  const elapsedMs = now - start;
+  const complete = now >= due;
 
-  const elapsedMs = now - anchor;
   const days = Math.floor(elapsedMs / 86400000);
   const hours = Math.floor((elapsedMs % 86400000) / 3600000);
-  return { complete: false, months, days, hours, due };
-}
+  const minutes = Math.floor((elapsedMs % 3600000) / 60000);
 
+  return {
+    complete,
+    days: complete ? 9 : days,
+    hours: complete ? 0 : hours,
+    minutes: complete ? 0 : minutes,
+    due
+  };
+}
 app.get("/getpregnant", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
     if (!user) return res.send("I need your Twitch user ID and username to register the chat baby. 🤰");
+
     const record = await ensureUser(user);
+
     if (record.pregnancy_started_at) {
       const p = progress(record.pregnancy_started_at);
+
       return res.send(p.complete
-        ? `🤰 @${record.username}, your 9-month pregnancy is complete! Use !deliver to welcome baby #${record.babies + 1}. 👶`
-        : `🤰 @${record.username}, you're already pregnant! ${p.months} month(s), ${p.days} day(s), ${p.hours} hour(s) in. Baby is on the way!`);
+        ? `🤰 @${record.username}, your 9-day pregnancy is complete! Use !deliver to welcome baby #${record.babies + 1}. 👶`
+        : `🤰 @${record.username}, you're already pregnant! ${p.days} day(s), ${p.hours} hour(s), and ${p.minutes} minute(s) in. Baby is on the way!`);
     }
+
     await pool.query(
       "UPDATE chatters SET pregnancy_started_at = $1 WHERE twitch_id = $2",
       [new Date().toISOString(), user.id]
     );
-    return res.send(`🤰 @${user.name}, congratulations! You're pregnant! Your 9-month chat baby journey begins now. 👶`);
+
+    return res.send(`🤰 @${user.name}, congratulations! You're pregnant! Your 9-day chat baby journey begins now. 👶`);
+
   } catch (err) { next(err); }
 });
-
 app.get("/pregnantage", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
     if (!user) return res.send("Couldn't identify that chatter.");
+
     const record = await ensureUser(user);
+
     if (!record.pregnancy_started_at) {
       return res.send(`@${record.username} is not currently pregnant. Lifetime babies: ${record.babies}. Try !getpregnant! 🤰`);
     }
+
     const p = progress(record.pregnancy_started_at);
+
     return res.send(p.complete
-      ? `🎉 @${record.username} has been pregnant for 9 months! Baby is due! Use !deliver to add baby #${record.babies + 1} to the family. 👶`
-      : `🤰 @${record.username} has been pregnant for ${p.months} month(s), ${p.days} day(s), and ${p.hours} hour(s)! Baby #${record.babies + 1} is cooking. 👶`);
+      ? `🎉 @${record.username} has completed their 9-day pregnancy! Baby is due! Use !deliver to add baby #${record.babies + 1} to the family. 👶`
+      : `🤰 @${record.username} has been pregnant for ${p.days} day(s), ${p.hours} hour(s), and ${p.minutes} minute(s)! Baby #${record.babies + 1} is cooking. 👶`);
+
   } catch (err) { next(err); }
 });
 
@@ -138,7 +136,7 @@ app.get("/deliver", auth, async (req, res, next) => {
     const p = progress(record.pregnancy_started_at);
 
     if (!p.complete) {
-      return res.send(`🚫 @${record.username}, not yet! You're ${p.months} month(s), ${p.days} day(s), ${p.hours} hour(s) pregnant. Delivery unlocks at 9 months. 👶`);
+      return res.send(`🚫 @${record.username}, not yet! You're ${p.days} day(s), ${p.hours} hour(s), and ${p.minutes} minute(s) pregnant. Delivery unlocks after 9 days. 👶`);
     }
 
     const isSubscriber = await isTwitchSubscriber(user.id);
@@ -190,7 +188,6 @@ app.get("/deliver", auth, async (req, res, next) => {
 
   } catch (err) { next(err); }
 });
-
 app.get("/namebaby", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
