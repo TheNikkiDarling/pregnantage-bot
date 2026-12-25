@@ -123,6 +123,34 @@ app.get("/pregnantage", auth, async (req, res, next) => {
       : `🤰 @${record.username} has been pregnant for ${p.months} month(s), ${p.days} day(s), and ${p.hours} hour(s)! Baby #${record.babies + 1} is cooking. 👶`);
   } catch (err) { next(err); }
 });
+app.get("/testdelivery", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+
+    const subscribed = await isTwitchSubscriber(user.id);
+
+    if (subscribed) {
+      return res.send(`💖 TEST DELIVERY: @${user.name} is a subscriber! Their baby will be left unnamed so they can choose with !namebaby.`);
+    }
+
+    const randomNames = [
+      "Luna", "Poppy", "Mochi", "Daisy", "Clover",
+      "Pickles", "Waffles", "Noodle", "Biscuit", "Tater Tot",
+      "Zephyr", "Onyx", "Rune", "Echo", "Solstice",
+      "Bubbles", "Sprout", "Tofu", "Peaches", "Muffin",
+      "Goblin", "Beans", "Crumpet", "Jellybean", "Button"
+    ];
+
+    const randomName = randomNames[
+      Math.floor(Math.random() * randomNames.length)
+    ];
+
+    return res.send(`🎲 TEST DELIVERY: @${user.name} is not a subscriber. Their baby would be named ${randomName}!`);
+  } catch (err) {
+    next(err);
+  }
+});
 app.get("/testsub", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
