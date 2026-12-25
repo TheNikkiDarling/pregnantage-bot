@@ -177,9 +177,18 @@ app.get("/babies", auth, async (req, res, next) => {
 
 app.get("/babycount", auth, async (req, res, next) => {
   try {
-    const user = userParams(req);
-    if (!user) return res.send("Couldn't identify that chatter.");
-    const record = await ensureUser(user);
+    const targetName = String(req.query.target || "").trim().replace(/^@/, "");
+    if (!targetName || targetName.length > 25) {
+      return res.send("Usage: !babycount @viewer");
+    }
+    const result = await pool.query(
+      "SELECT username, babies FROM chatters WHERE LOWER(username) = LOWER($1) LIMIT 1",
+      [targetName]
+    );
+    if (!result.rowCount) {
+      return res.send(`I don't have a baby record for @${targetName} yet. They need to use a Pregnantage command first!`);
+    }
+    const record = result.rows[0];
     return res.send(`👶 @${record.username}'s lifetime baby count is ${record.babies}!`);
   } catch (err) { next(err); }
 });
