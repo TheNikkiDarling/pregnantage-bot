@@ -205,6 +205,30 @@ if (chatter.rowCount) {
     return res.send(`🎀 Congratulations @${user.name}! Baby #${babyNumber} has been named ${babyName}! 👶`);
   } catch (err) { next(err); }
 });
+app.get("/mybabies", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+
+    const result = await pool.query(
+      `SELECT baby_number, baby_name
+       FROM baby_names
+       WHERE twitch_id = $1
+       ORDER BY baby_number ASC`,
+      [user.id]
+    );
+
+    if (!result.rowCount) {
+      return res.send(`@${user.name}, you haven't welcomed any babies yet! Use !getpregnant to get started. 🤰`);
+    }
+
+    const babies = result.rows
+      .map(baby => `#${baby.baby_number} ${baby.baby_name || "Unnamed"}`)
+      .join(", ");
+
+    return res.send(`👶 @${user.name}'s Baby Collection: ${babies} | Total: ${result.rowCount} babies! 🎀`);
+  } catch (err) { next(err); }
+});
 app.get("/abort", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
