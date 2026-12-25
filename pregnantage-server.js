@@ -516,11 +516,16 @@ async function start() {
       twitch_id TEXT NOT NULL REFERENCES chatters(twitch_id),
       baby_number INTEGER NOT NULL,
       baby_name TEXT,
+      can_custom_name BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (twitch_id, baby_number)
     )
   `);
   await pool.query(`
+  await pool.query(`
+  ALTER TABLE baby_names
+  ADD COLUMN IF NOT EXISTS can_custom_name BOOLEAN NOT NULL DEFAULT FALSE
+`);
   CREATE TABLE IF NOT EXISTS twitch_auth (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     access_token TEXT NOT NULL,
