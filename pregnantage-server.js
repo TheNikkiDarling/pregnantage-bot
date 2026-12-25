@@ -148,10 +148,49 @@ app.get("/deliver", auth, async (req, res, next) => {
       return res.send(`@${record.username}, that pregnancy has already been delivered. 🤱`);
     }
     const updated = result.rows[0];
+        await pool.query(
+      `INSERT INTO baby_names (twitch_id, baby_number, baby_name)
+       VALUES ($1, $2, NULL)
+       ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
+      [user.id, updated.babies]
+    );
     return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! Lifetime baby count: ${updated.babies}. Ready to get pregnant again? !getpregnant 🤱`);
   } catch (err) { next(err); }
 });
 
+app.get("/namebaby", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+
+    const babyName = String(req.query.baby || "").trim();
+
+    if (!babyName || babyName.length > 25) {
+      return res.send("Please provide a baby name up to 25 characters!");
+    }
+
+    const result = await pool.query(
+      `SELECT baby_number FROM baby_names
+       WHERE twitch_id = $1 AND baby_name IS NULL
+       ORDER BY baby_number DESC LIMIT 1`,
+      [user.id]
+    );
+
+    if (!result.rowCount) {
+      return res.send("You don't have an unnamed baby waiting! Have a baby first. 👶");
+    }
+
+    const babyNumber = result.rows[0].baby_number;
+
+    await pool.query(
+      `UPDATE baby_names SET baby_name = $1
+       WHERE twitch_id = $2 AND baby_number = $3`,
+      [babyName, user.id, babyNumber]
+    );
+
+    return res.send(`🎀 Congratulations @${user.name}! Baby #${babyNumber} has been named ${babyName}! 👶`);
+  } catch (err) { next(err); }
+});
 app.get("/abort", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
@@ -207,6 +246,15 @@ async function start() {
       username TEXT NOT NULL,
       pregnancy_started_at TIMESTAMPTZ,
       babies INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+    await pool.query(`
+    CREATE TABLE IF NOT EXISTS baby_names (
+      twitch_id TEXT NOT NULL REFERENCES chatters(twitch_id),
+      baby_number INTEGER NOT NULL,
+      baby_name TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (twitch_id, baby_number)
     )
   `);
   app.listen(PORT, () => console.log(`Pregnantage API listening on port ${PORT}`));
