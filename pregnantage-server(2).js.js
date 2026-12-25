@@ -1,0 +1,209 @@
+// Pregnantage Twitch + StreamElements API
+// Node.js 20+, Express, PostgreSQL (Supabase).
+// Required environment variables: DATABASE_URL and API_SECRET.
+
+const express = require("express");
+const { Pool } = require("pg");
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const SECRET = process.env.API_SECRET;
+const DATABASE_URL = process.env.DATABASE_URL;
+
+if (!SECRET) {
+  console.error("Missing API_SECRET environment variable.");
+  process.exit(1);
+}
+if (!DATABASE_URL) {
+  console.error("Missing DATABASE_URL environment variable.");
+  process.exit(1);
+}
+
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  // Supabase pooler connections use TLS.
+  ssl: { rejectUnauthorized: false },
+  max: 5,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000
+});
+
+function auth(req, res, next) {
+  if (req.query.key !== SECRET) {
+    return res.status(403).send("Nope! This command is for the chat baby database. 🔒");
+  }
+  next();
+}
+
+function userParams(req) {
+  const id = String(req.query.id || "").trim();
+  const name = String(req.query.name || "").trim().replace(/^@/, "");
+  if (!id || !name || id.length > 30 || name.length > 25) return null;
+  return { id, name };
+}
+
+async function ensureUser({ id, name }) {
+  const result = await pool.query(
+    `INSERT INTO chatters (twitch_id, username, pregnancy_started_at, babies)
+     VALUES ($1, $2, NULL, 0)
+     ON CONFLICT (twitch_id) DO UPDATE SET username = EXCLUDED.username
+     RETURNING twitch_id, username, pregnancy_started_at, babies`,
+    [id, name]
+  );
+  return result.rows[0];
+}
+
+// Calendar-month pregnancy: due date is exactly 9 months after start date.
+function dueDate(startedAt) {
+  const date = new Date(startedAt);
+  const originalDay = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + 9);
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(originalDay, lastDay));
+  return date;
+}
+
+function progress(startedAt) {
+  const start = new Date(startedAt);
+  const now = new Date();
+  const due = dueDate(startedAt);
+  if (now >= due) return { complete: true, months: 9, days: 0, hours: 0, due };
+
+  let months = (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth();
+  const anchor = new Date(start);
+  anchor.setDate(1);
+  anchor.setMonth(anchor.getMonth() + months);
+  const startDay = start.getDate();
+  const anchorLastDay = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate();
+  anchor.setDate(Math.min(startDay, anchorLastDay));
+  if (anchor > now) {
+    months--;
+    anchor.setDate(1);
+    anchor.setMonth(anchor.getMonth() + months);
+    anchor.setDate(Math.min(startDay, new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate()));
+  }
+
+  const elapsedMs = now - anchor;
+  const days = Math.floor(elapsedMs / 86400000);
+  const hours = Math.floor((elapsedMs % 86400000) / 3600000);
+  return { complete: false, months, days, hours, due };
+}
+
+app.get("/getpregnant", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("I need your Twitch user ID and username to register the chat baby. 🤰");
+    const record = await ensureUser(user);
+    if (record.pregnancy_started_at) {
+      const p = progress(record.pregnancy_started_at);
+      return res.send(p.complete
+        ? `🤰 @${record.username}, your 9-month pregnancy is complete! Use !deliver to welcome baby #${record.babies + 1}. 👶`
+        : `🤰 @${record.username}, you're already pregnant! ${p.months} month(s), ${p.days} day(s), ${p.hours} hour(s) in. Baby is on the way!`);
+    }
+    await pool.query(
+      "UPDATE chatters SET pregnancy_started_at = $1 WHERE twitch_id = $2",
+      [new Date().toISOString(), user.id]
+    );
+    return res.send(`🤰 @${user.name}, congratulations! You're pregnant! Your 9-month chat baby journey begins now. 👶`);
+  } catch (err) { next(err); }
+});
+
+app.get("/pregnantage", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+    const record = await ensureUser(user);
+    if (!record.pregnancy_started_at) {
+      return res.send(`@${record.username} is not currently pregnant. Lifetime babies: ${record.babies}. Try !getpregnant! 🤰`);
+    }
+    const p = progress(record.pregnancy_started_at);
+    return res.send(p.complete
+      ? `🎉 @${record.username} has been pregnant for 9 months! Baby is due! Use !deliver to add baby #${record.babies + 1} to the family. 👶`
+      : `🤰 @${record.username} has been pregnant for ${p.months} month(s), ${p.days} day(s), and ${p.hours} hour(s)! Baby #${record.babies + 1} is cooking. 👶`);
+  } catch (err) { next(err); }
+});
+
+app.get("/deliver", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+    const record = await ensureUser(user);
+    if (!record.pregnancy_started_at) {
+      return res.send(`@${record.username}, no pregnancy to deliver! Use !getpregnant first. 🤰`);
+    }
+    const p = progress(record.pregnancy_started_at);
+    if (!p.complete) {
+      return res.send(`🚫 @${record.username}, not yet! You're ${p.months} month(s), ${p.days} day(s), ${p.hours} hour(s) pregnant. Delivery unlocks at 9 months. 👶`);
+    }
+    // Atomic update prevents two simultaneous delivery requests counting twice.
+    const result = await pool.query(
+      `UPDATE chatters
+       SET pregnancy_started_at = NULL, babies = babies + 1
+       WHERE twitch_id = $1 AND pregnancy_started_at IS NOT NULL
+       RETURNING username, babies`,
+      [user.id]
+    );
+    if (!result.rowCount) {
+      return res.send(`@${record.username}, that pregnancy has already been delivered. 🤱`);
+    }
+    const updated = result.rows[0];
+    return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! Lifetime baby count: ${updated.babies}. Ready to get pregnant again? !getpregnant 🤱`);
+  } catch (err) { next(err); }
+});
+
+app.get("/abort", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+    const record = await ensureUser(user);
+    if (!record.pregnancy_started_at) return res.send(`@${record.username} isn't currently pregnant. 🤷`);
+    await pool.query(
+      "UPDATE chatters SET pregnancy_started_at = NULL WHERE twitch_id = $1",
+      [user.id]
+    );
+    return res.send(`🍼 @${user.name}'s chat pregnancy has been reset. Baby count remains ${record.babies}.`);
+  } catch (err) { next(err); }
+});
+
+app.get("/babies", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+    const record = await ensureUser(user);
+    return res.send(`👶 @${record.username} has welcomed ${record.babies} ${record.babies === 1 ? "chat baby" : "chat babies"} total! ${record.pregnancy_started_at ? "Currently pregnant 🤰" : "Family status: ready for another!"}`);
+  } catch (err) { next(err); }
+});
+
+app.get("/babycount", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+    const record = await ensureUser(user);
+    return res.send(`👶 @${record.username}'s lifetime baby count is ${record.babies}!`);
+  } catch (err) { next(err); }
+});
+
+app.get("/", (_req, res) => res.send("Pregnantage API is running. 🤰"));
+
+app.use((err, _req, res, _next) => {
+  console.error("Pregnantage request failed:", err.message);
+  res.status(500).send("The baby database had a hiccup. Please try again in a moment. 🍼");
+});
+
+async function start() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS chatters (
+      twitch_id TEXT PRIMARY KEY,
+      username TEXT NOT NULL,
+      pregnancy_started_at TIMESTAMPTZ,
+      babies INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+  app.listen(PORT, () => console.log(`Pregnantage API listening on port ${PORT}`));
+}
+
+start().catch((err) => {
+  console.error("Could not connect to the database or initialize it:", err.message);
+  process.exit(1);
+});
