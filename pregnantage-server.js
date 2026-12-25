@@ -229,6 +229,27 @@ app.get("/mybabies", auth, async (req, res, next) => {
     return res.send(`👶 @${user.name}'s Baby Collection: ${babies} | Total: ${result.rowCount} babies! 🎀`);
   } catch (err) { next(err); }
 });
+app.get("/babyboard", auth, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT username, babies
+       FROM chatters
+       WHERE babies > 0
+       ORDER BY babies DESC, username ASC
+       LIMIT 10`
+    );
+
+    if (!result.rowCount) {
+      return res.send("🏆 The Baby Leaderboard is empty! Be the first to deliver with !deliver! 👶");
+    }
+
+    const board = result.rows
+      .map((user, index) => `${index + 1}. ${user.username}: ${user.babies}`)
+      .join(" | ");
+
+    return res.send(`🏆 BABY LEADERBOARD: ${board} 👶`);
+  } catch (err) { next(err); }
+});
 app.get("/abort", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
