@@ -123,7 +123,22 @@ app.get("/pregnantage", auth, async (req, res, next) => {
       : `🤰 @${record.username} has been pregnant for ${p.months} month(s), ${p.days} day(s), and ${p.hours} hour(s)! Baby #${record.babies + 1} is cooking. 👶`);
   } catch (err) { next(err); }
 });
+app.get("/testsub", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
 
+    const subscribed = await isTwitchSubscriber(user.id);
+
+    if (subscribed) {
+      return res.send(`💖 @${user.name} is verified as a Twitch subscriber!`);
+    }
+
+    return res.send(`🎲 @${user.name} is not showing as a subscriber.`);
+  } catch (err) {
+    next(err);
+  }
+});
 app.get("/deliver", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
