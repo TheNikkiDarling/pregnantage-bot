@@ -168,7 +168,21 @@ app.get("/namebaby", auth, async (req, res, next) => {
     if (!babyName || babyName.length > 25) {
       return res.send("Please provide a baby name up to 25 characters!");
     }
+const chatter = await pool.query(
+  `SELECT babies FROM chatters WHERE twitch_id = $1`,
+  [user.id]
+);
 
+if (chatter.rowCount) {
+  for (let i = 1; i <= Number(chatter.rows[0].babies); i++) {
+    await pool.query(
+      `INSERT INTO baby_names (twitch_id, baby_number, baby_name)
+       VALUES ($1, $2, NULL)
+       ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
+      [user.id, i]
+    );
+  }
+}
     const result = await pool.query(
       `SELECT baby_number FROM baby_names
        WHERE twitch_id = $1 AND baby_name IS NULL
