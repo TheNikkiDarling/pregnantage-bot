@@ -121,26 +121,6 @@ app.get("/pregnantage", auth, async (req, res, next) => {
 
   } catch (err) { next(err); }
 });
-app.get("/testdelivery", auth, async (req, res, next) => {
-  try {
-    const user = userParams(req);
-    if (!user) return res.send("Couldn't identify that chatter.");
-
-    const record = await ensureUser(user);
-
-    if (!record.pregnancy_started_at) {
-      return res.send(`TEST: @${record.username} is not currently pregnant.`);
-    }
-
-    const p = progress(record.pregnancy_started_at);
-
-    return res.send(p.complete
-      ? `🎉 TEST: @${record.username} is eligible to deliver! Their 9-day pregnancy is complete. No baby was delivered.`
-      : `🤰 TEST: @${record.username} is not ready to deliver. ${p.days} day(s), ${p.hours} hour(s), and ${p.minutes} minute(s) elapsed. No changes made.`);
-  } catch (err) {
-    next(err);
-  }
-});
 
 app.get("/deliver", auth, async (req, res, next) => {
   try {
