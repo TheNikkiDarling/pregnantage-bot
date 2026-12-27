@@ -66,11 +66,19 @@ function isBlockedBabyName(name) {
     return true;
   }
 
-  const normalized = ` ${normalizeBabyName(name)} `;
+  const normalized = normalizeBabyName(name);
+  const compact = normalized.replace(/\s/g, "");
 
   return blockedBabyNames.some(term => {
     const blocked = normalizeBabyName(term);
-    return blocked.length > 0 && normalized.includes(` ${blocked} `);
+    if (!blocked) return false;
+
+    const blockedCompact = blocked.replace(/\s/g, "");
+
+    return (
+      (` ${normalized} `).includes(` ${blocked} `) ||
+      compact.includes(blockedCompact)
+    );
   });
 }
 function auth(req, res, next) {
