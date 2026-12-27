@@ -49,7 +49,17 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
 });
-const blockedBabyNames = [];
+const blockedBabyNames = `
+hate faggots
+faggots like you
+faggots like
+this nigger
+allah akbar
+your a dirty
+full of white trash
+all niggers
+you nigger
+`.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
   if (slurFilter.check(name)) {
