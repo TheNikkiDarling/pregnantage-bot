@@ -5,7 +5,12 @@
 const express = require("express");
 const { Pool } = require("pg");
 const crypto = require("crypto");
-
+const { Profanease, Category } = require("profanease");
+const { categorized } = require("profanease/langs/en");
+const slurFilter = new Profanease({
+  languages: [categorized],
+  categories: [Category.SLUR]
+});
 const app = express();
 const PORT = process.env.PORT || 3000;
 const SECRET = process.env.API_SECRET;
@@ -50,6 +55,10 @@ const blockedBabyNames = [
 ];
 
 function isBlockedBabyName(name) {
+  if (slurFilter.check(name)) {
+    return true;
+  }
+
   const normalized = ` ${normalizeBabyName(name)} `;
 
   return blockedBabyNames.some(term => {
