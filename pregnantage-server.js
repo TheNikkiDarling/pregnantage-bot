@@ -59,6 +59,15 @@ your a dirty
 full of white trash
 all niggers
 you nigger
+fucking nigger
+full of white
+is full of white
+get raped
+shut up nigger
+savages
+faggots usually
+fucking queer
+spic cop
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
