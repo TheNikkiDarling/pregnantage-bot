@@ -49,10 +49,7 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
 });
-const blockedBabyNames = [
-  "testblocked",
-  "sampleblocked"
-];
+const blockedBabyNames = [];
 
 function isBlockedBabyName(name) {
   if (slurFilter.check(name)) {
