@@ -217,14 +217,7 @@ app.get("/deliver", auth, async (req, res, next) => {
 
   } catch (err) { next(err); }
 });
-app.get("/testnamefilter", auth, (req, res) => {
-  const name = String(req.query.name || "");
-  return res.send(
-    isBlockedBabyName(name)
-      ? "🚫 BLOCKED - test passed!"
-      : "✅ ALLOWED - test passed!"
-  );
-});
+
 app.get("/namebaby", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
