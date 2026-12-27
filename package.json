@@ -12,6 +12,7 @@
   "dependencies": {
     "express": "^4.21.2",
    "pg": "^8.13.1",
-"obscenity": "^0.4.6"
+"obscenity": "^0.4.6",
+    "profanease": "^2.0.3"
   }
 }
