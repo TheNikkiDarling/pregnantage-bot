@@ -68,6 +68,13 @@ savages
 faggots usually
 fucking queer
 spic cop
+the niggers
+a fucking queer
+faggots usually have
+you a fag
+faggot ass
+up nigger
+raped by
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
