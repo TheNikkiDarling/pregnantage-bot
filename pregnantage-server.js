@@ -97,6 +97,15 @@ ugly dyke
 to rape
 the faggots
 stupid nigger
+spear chucker
+slave
+savages that
+sand nigger
+nigger ass
+little faggot
+kill yourself
+kill all
+jungle bunny
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
