@@ -226,6 +226,8 @@ app.get("/deliver", auth, async (req, res, next) => {
 
   } catch (err) { next(err); }
 });
+// PRIVATE DIAGNOSTIC ROUTE: Keep for future filter testing.
+// Leave the StreamElements !testnamefilter command disabled unless needed.
 app.get("/testnamefilter", auth, (req, res) => {
   const name = String(req.query.name || "");
   return res.send(
