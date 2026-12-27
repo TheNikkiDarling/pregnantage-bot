@@ -89,6 +89,14 @@ many niggers
 of fags
 wetbacks
 faggots
+niggers
+your faggot
+white trash and
+wetback
+ugly dyke
+to rape
+the faggots
+stupid nigger
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
