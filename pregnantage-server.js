@@ -5,11 +5,28 @@
 const express = require("express");
 const { Pool } = require("pg");
 const crypto = require("crypto");
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const SECRET = process.env.API_SECRET;
 const DATABASE_URL = process.env.DATABASE_URL;
-
+function normalizeBabyName(value) {
+  return String(value)
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/0/g, "o")
+    .replace(/1/g, "i")
+    .replace(/3/g, "e")
+    .replace(/4/g, "a")
+    .replace(/5/g, "s")
+    .replace(/7/g, "t")
+    .replace(/@/g, "a")
+    .replace(/\$/g, "s")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
 if (!SECRET) {
   console.error("Missing API_SECRET environment variable.");
   process.exit(1);
@@ -27,7 +44,19 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
 });
+const blockedBabyNames = [
+  "testblocked",
+  "sampleblocked"
+];
 
+function isBlockedBabyName(name) {
+  const normalized = ` ${normalizeBabyName(name)} `;
+
+  return blockedBabyNames.some(term => {
+    const blocked = normalizeBabyName(term);
+    return blocked.length > 0 && normalized.includes(` ${blocked} `);
+  });
+}
 function auth(req, res, next) {
   if (req.query.key !== SECRET) {
     return res.status(403).send("Nope! This command is for the chat baby database. 🔒");
@@ -188,6 +217,14 @@ app.get("/deliver", auth, async (req, res, next) => {
 
   } catch (err) { next(err); }
 });
+app.get("/testnamefilter", auth, (req, res) => {
+  const name = String(req.query.name || "");
+  return res.send(
+    isBlockedBabyName(name)
+      ? "🚫 BLOCKED - test passed!"
+      : "✅ ALLOWED - test passed!"
+  );
+});
 app.get("/namebaby", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
@@ -198,7 +235,9 @@ app.get("/namebaby", auth, async (req, res, next) => {
     if (!babyName || babyName.length > 25) {
       return res.send("Please provide a baby name up to 25 characters!");
     }
-
+if (isBlockedBabyName(babyName)) {
+  return res.send("🚫 That baby name isn't allowed. Please choose a different, respectful name! 💖");
+}
     const chatter = await pool.query(
       `SELECT babies FROM chatters WHERE twitch_id = $1`,
       [user.id]
