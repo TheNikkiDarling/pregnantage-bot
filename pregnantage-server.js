@@ -55,7 +55,6 @@ faggots like you
 faggots like
 this nigger
 allah akbar
-your a dirty
 full of white trash
 all niggers
 you nigger
@@ -81,6 +80,15 @@ nigger music
 how many niggers
 is a fag
 how many niggers are
+raped
+niggers are in my
+niggers are in
+many niggers are in
+many niggers are
+many niggers
+of fags
+wetbacks
+faggots
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
