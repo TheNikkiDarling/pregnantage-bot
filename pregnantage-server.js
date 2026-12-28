@@ -142,6 +142,14 @@ the faggots who
 the biggest faggot
 raped and
 niggas like
+nigga you a lame
+nigga ask
+nigga and his
+like da colored
+lame nigga you a
+is a nigger
+him a nigga
+faggot and
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
