@@ -112,6 +112,13 @@ fags are
 faggots and
 faggot bitch
 faggot a
+dumb nigger
+dumb monkey
+coon shit
+chink eyed
+biggest faggot
+fucking faggot
+niggers are
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
