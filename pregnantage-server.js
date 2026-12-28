@@ -119,6 +119,13 @@ chink eyed
 biggest faggot
 fucking faggot
 niggers are
+like a faggot
+you fag
+dykes
+that nigger
+nigger is
+my coon
+a fag and
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
