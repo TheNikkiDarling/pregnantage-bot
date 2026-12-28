@@ -137,6 +137,11 @@ a faggot and
 here faggot
 your nigger
 wit a lame nigga
+what a fag
+the faggots who
+the biggest faggot
+raped and
+niggas like
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
