@@ -106,6 +106,12 @@ little faggot
 kill yourself
 kill all
 jungle bunny
+homo
+fuckin faggot
+fags are
+faggots and
+faggot bitch
+faggot a
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
