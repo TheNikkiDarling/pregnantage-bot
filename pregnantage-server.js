@@ -133,6 +133,10 @@ inbred
 faggot that
 blacks
 a faggot for
+a faggot and
+here faggot
+your nigger
+wit a lame nigga
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
