@@ -126,6 +126,13 @@ that nigger
 nigger is
 my coon
 a fag and
+nigger
+you fucking faggot
+still a faggot
+inbred
+faggot that
+blacks
+a faggot for
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
