@@ -171,6 +171,13 @@ me faggot
 fucking gay
 faggots who
 faggot smh
+faggot
+gay ass
+is a faggot
+you a nigger
+faggot if you ever
+chink
+fag and
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
