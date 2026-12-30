@@ -150,6 +150,14 @@ lame nigga you a
 is a nigger
 him a nigga
 faggot and
+fag but
+chinks in
+a nigga ask
+a lame nigga you
+a fag but
+fags
+that faggot
+chinks
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
