@@ -158,6 +158,11 @@ a fag but
 fags
 that faggot
 chinks
+faggot for
+bitch made nigga
+a bitch made nigga
+a nigger
+with niggas
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
