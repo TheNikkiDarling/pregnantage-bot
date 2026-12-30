@@ -163,6 +163,14 @@ bitch made nigga
 a bitch made nigga
 a nigger
 with niggas
+trailer park
+then faggot
+that fag
+queers
+me faggot
+fucking gay
+faggots who
+faggot smh
 `.split("\n").map(term => term.trim()).filter(Boolean);
 
 function isBlockedBabyName(name) {
