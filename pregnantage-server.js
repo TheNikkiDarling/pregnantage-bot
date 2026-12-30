@@ -274,6 +274,18 @@ app.get("/getpregnant", auth, async (req, res, next) => {
 
   } catch (err) { next(err); }
 });
+const pregnancySymptoms = [
+  "is craving an entire Costco. 🛒",
+  "has a baby doing parkour in their womb. 🤸",
+  "has developed an irrational hatred of pickles. 🥒",
+  "is apparently growing a tiny chaos goblin. 👹",
+  "has been kicked by their unborn Twitch CEO. 💼",
+  "is experiencing aggressive baby fever. 🍼",
+  "has a baby demanding premium snacks. 🍕",
+  "has discovered their baby is plotting world domination. 🌎",
+  "is communicating with pigeons due to pregnancy hormones. 🐦",
+  "has a baby practicing WWE moves. 🤼"
+];
 app.get("/pregnantage", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
@@ -286,10 +298,10 @@ app.get("/pregnantage", auth, async (req, res, next) => {
     }
 
     const p = progress(record.pregnancy_started_at);
-
+    const symptom = pregnancySymptoms[Math.floor(Math.random() * pregnancySymptoms.length)];
     return res.send(p.complete
       ? `🎉 @${record.username} has completed their 9-day pregnancy! Baby is due! Use !deliver to add baby #${record.babies + 1} to the family. 👶`
-      : `🤰 @${record.username} has been pregnant for ${p.days} day(s), ${p.hours} hour(s), and ${p.minutes} minute(s)! Baby #${record.babies + 1} is cooking. 👶`);
+      : `🤰 @${record.username} has been pregnant for ${p.days} day(s), ${p.hours} hour(s), and ${p.minutes} minute(s)! Baby #${record.babies + 1} is cooking. 👶 Meanwhile, @${record.username} ${symptom}`);
 
   } catch (err) { next(err); }
 });
