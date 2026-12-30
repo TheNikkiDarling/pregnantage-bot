@@ -286,6 +286,18 @@ const pregnancySymptoms = [
   "is communicating with pigeons due to pregnancy hormones. 🐦",
   "has a baby practicing WWE moves. 🤼"
 ];
+const pregnancyMoods = [
+  "is feeling mischievous and plotting something. 😈",
+  "is demanding snacks RIGHT NOW. 🍕",
+  "is having a dramatic main-character moment. 🎭",
+  "is apparently training for the baby Olympics. 🏅",
+  "is feeling suspiciously peaceful. Don't trust it. 😇",
+  "is plotting world domination. 🌎",
+  "is throwing a tiny tantrum. 😭",
+  "is practicing their evil laugh. 👹",
+  "is craving chaos and attention. 💥",
+  "is feeling like royalty today. 👑"
+];
 app.get("/pregnantage", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
@@ -299,9 +311,12 @@ app.get("/pregnantage", auth, async (req, res, next) => {
 
     const p = progress(record.pregnancy_started_at);
     const symptom = pregnancySymptoms[Math.floor(Math.random() * pregnancySymptoms.length)];
+    const moodSeed = [...record.username].reduce((sum, char) => sum + char.charCodeAt(0), 0) + p.days;
+    const mood = pregnancyMoods[moodSeed % pregnancyMoods.length];
+
     return res.send(p.complete
       ? `🎉 @${record.username} has completed their 9-day pregnancy! Baby is due! Use !deliver to add baby #${record.babies + 1} to the family. 👶`
-      : `🤰 @${record.username} has been pregnant for ${p.days} day(s), ${p.hours} hour(s), and ${p.minutes} minute(s)! Baby #${record.babies + 1} is cooking. 👶 Meanwhile, @${record.username} ${symptom}`);
+      : `🤰 @${record.username} has been pregnant for ${p.days} day(s), ${p.hours} hour(s), and ${p.minutes} minute(s)! Baby #${record.babies + 1} is cooking. 👶 Meanwhile, @${record.username} ${symptom} Today's baby mood: @${record.username} ${mood}`);
 
   } catch (err) { next(err); }
 });
