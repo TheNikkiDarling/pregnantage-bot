@@ -339,7 +339,27 @@ app.get("/deliver", auth, async (req, res, next) => {
     }
 
     const isSubscriber = await isTwitchSubscriber(user.id);
+const babyPersonalities = [
+  "a chaotic little gremlin 👹",
+  "a sleepy cuddlebug 😴",
+  "a tiny mastermind 🧠",
+  "a drama queen 🎭",
+  "a snack enthusiast 🍕",
+  "a future Twitch superstar 🎮",
+  "a mischievous troublemaker 😈",
+  "a sweet little angel 😇",
+  "a tiny fashion icon 👑",
+  "an agent of pure chaos 💥",
+  "a curious little explorer 🔎",
+  "a miniature comedian 😂",
+  "a tiny diva 💅",
+  "a suspiciously innocent baby 🥺",
+  "a future world conqueror 🌎"
+];
 
+const personality = babyPersonalities[
+  Math.floor(Math.random() * babyPersonalities.length)
+];
     const randomNames = [
       "Luna", "Poppy", "Mochi", "Daisy", "Clover",
       "Pickles", "Waffles", "Noodle", "Biscuit", "Tater Tot",
@@ -367,23 +387,24 @@ app.get("/deliver", auth, async (req, res, next) => {
     const updated = result.rows[0];
 
     await pool.query(
-      `INSERT INTO baby_names
-       (twitch_id, baby_number, baby_name, can_custom_name)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
-      [
-        user.id,
-        updated.babies,
-        isSubscriber ? null : randomName,
-        isSubscriber
-      ]
-    );
+  `INSERT INTO baby_names
+   (twitch_id, baby_number, baby_name, can_custom_name, personality)
+   VALUES ($1, $2, $3, $4, $5)
+   ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
+  [
+    user.id,
+    updated.babies,
+    isSubscriber ? null : randomName,
+    isSubscriber,
+    personality
+  ]
+);
 
     if (isSubscriber) {
-      return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! 💖 Subscriber perk unlocked: choose your baby's name with !namebaby <name> 🎀 Ready to get pregnant again? !getpregnant 🤱`);
+     return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! 💖 Personality: ${personality}! Subscriber perk unlocked: choose your baby's name with !namebaby <name> 🎀 Ready to get pregnant again? !getpregnant 🤱`);
     }
 
-    return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}, named ${randomName}! 🎲 Ready to get pregnant again? !getpregnant 🤱`);
+    return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}, named ${randomName}! 🎲 Personality: ${personality}! Ready to get pregnant again? !getpregnant 🤱`);
 
   } catch (err) { next(err); }
 });
