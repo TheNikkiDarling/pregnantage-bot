@@ -945,6 +945,22 @@ await pool.query(`
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )
 `);
+  await pool.query(`
+  CREATE TABLE IF NOT EXISTS baby_battles (
+    id UUID PRIMARY KEY,
+    challenger_twitch_id TEXT NOT NULL REFERENCES chatters(twitch_id),
+    opponent_twitch_id TEXT NOT NULL REFERENCES chatters(twitch_id),
+    challenger_baby_number INTEGER,
+    opponent_baby_number INTEGER,
+    status TEXT NOT NULL DEFAULT 'challenge_pending',
+    winner_twitch_id TEXT REFERENCES chatters(twitch_id),
+    battle_state JSONB NOT NULL DEFAULT '{}'::jsonb,
+    battle_log JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ
+  )
+`);
   app.listen(PORT, () => console.log(`Pregnantage API listening on port ${PORT}`));
 }
 
