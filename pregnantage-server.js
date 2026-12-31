@@ -679,7 +679,7 @@ app.get("/auth/twitch", async (req, res, next) => {
     twitchUrl.searchParams.set("client_id", clientId);
     twitchUrl.searchParams.set("redirect_uri", redirectUri);
     twitchUrl.searchParams.set("response_type", "code");
-    twitchUrl.searchParams.set("scope", "channel:read:subscriptions");
+    twitchUrl.searchParams.set("scope", "channel:read:subscriptions user:write:chat");
     twitchUrl.searchParams.set("state", state);
 
     return res.redirect(twitchUrl.toString());
