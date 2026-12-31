@@ -155,7 +155,34 @@ html, body {
 }
 
 .hit { animation: hit .35s ease; }
+.knocked-out {
+  position: relative;
+  animation: knockout 1s ease forwards;
+  filter: grayscale(1) drop-shadow(4px 5px 0 #000);
+}
+.dizzy-stars {
+  display: none;
+  position: absolute;
+  top: -25px;
+  right: -15px;
+  font-size: 32px;
+  animation: dizzy-spin 1s linear infinite;
+}
 
+.knocked-out .dizzy-stars {
+  display: block;
+}
+
+@keyframes dizzy-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes knockout {
+  0% { transform: rotate(0) translateY(0); }
+  40% { transform: rotate(20deg) translateY(12px); }
+  70% { transform: rotate(75deg) translateY(20px); }
+  100% { transform: rotate(90deg) translateY(20px); }
+}
 @keyframes hit {
   0%,100% { filter: drop-shadow(4px 5px 0 #000); }
   50% { filter: drop-shadow(0 0 18px #ff4c79); transform: rotate(12deg); }
@@ -184,7 +211,10 @@ html, body {
     <div class="fighter left">
       <div class="name" id="name1">Baby One</div>
       <div class="personality" id="personality1"></div>
-      <div class="sprite" id="sprite1">👶</div>
+      <div class="sprite" id="sprite1">
+  👶
+  <span class="dizzy-stars">💫</span>
+</div>
       <div class="hp-label" id="hpLabel1">HP 100 / 100</div>
       <div class="hp-track"><div class="hp-fill" id="hp1"></div></div>
     </div>
@@ -194,7 +224,10 @@ html, body {
     <div class="fighter right">
       <div class="name" id="name2">Baby Two</div>
       <div class="personality" id="personality2"></div>
-      <div class="sprite" id="sprite2">👶</div>
+      <div class="sprite" id="sprite2">
+  👶
+  <span class="dizzy-stars">💫</span>
+</div>
       <div class="hp-label" id="hpLabel2">HP 100 / 100</div>
       <div class="hp-track"><div class="hp-fill" id="hp2"></div></div>
     </div>
@@ -330,7 +363,13 @@ async function playBattle(battle) {
 
   setHP(1, f1.hp);
   setHP(2, f2.hp);
+  if (f1.hp <= 0) {
+    animate('sprite1', 'knocked-out');
+  } else if (f2.hp <= 0) {
+    animate('sprite2', 'knocked-out');
+  }
 
+  await sleep(2500);
   const result = document.getElementById('result');
   result.style.display = 'block';
 
