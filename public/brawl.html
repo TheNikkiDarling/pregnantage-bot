@@ -373,8 +373,32 @@ async function checkForBattle() {
   }
 }
 
-checkForBattle();
-setInterval(checkForBattle, 2000);
+const previewMode = new URLSearchParams(window.location.search).get('preview') === '1';
+
+if (previewMode) {
+  playBattle({
+    status: 'complete',
+    winner: 'Princess Chaos',
+    fighter1: {
+      name: 'Princess Chaos',
+      personality: 'Chaotic',
+      hp: 65
+    },
+    fighter2: {
+      name: 'Sir Wiggles',
+      personality: 'Sleepy',
+      hp: 20
+    },
+    log: [
+      { attacker: 'Princess Chaos', defender: 'Sir Wiggles', message: 'PRINCESS CHAOS unleashes a glitter explosion!', damage: 20, defenderHP: 80 },
+      { attacker: 'Sir Wiggles', defender: 'Princess Chaos', message: 'SIR WIGGLES retaliates with a sleepy headbutt!', damage: 35, defenderHP: 65 },
+      { attacker: 'Princess Chaos', defender: 'Sir Wiggles', message: 'A devastating diaper tornado!', damage: 60, defenderHP: 20 }
+    ]
+  });
+} else {
+  checkForBattle();
+  setInterval(checkForBattle, 2000);
+}
 </script>
 </body>
 </html>
