@@ -1,0 +1,380 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pregnantage Baby Brawl</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: 'VT323', monospace;
+}
+
+#arena {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  width: min(1100px, 94vw);
+  padding: 22px;
+  color: #fff;
+  background: rgba(25, 19, 49, 0.94);
+  border: 6px solid #f6d66b;
+  outline: 4px solid #34264f;
+  box-shadow: 0 0 0 8px #171126, 0 0 35px #a76bff;
+  image-rendering: pixelated;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .5s;
+}
+
+#arena.visible { opacity: 1; }
+
+#heading {
+  text-align: center;
+  color: #ffe77a;
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(15px, 2.3vw, 25px);
+  text-shadow: 3px 3px #8b397c;
+  margin-bottom: 22px;
+}
+
+#fighters {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+}
+
+.fighter {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.name {
+  color: #fff;
+  font-size: clamp(24px, 3vw, 36px);
+  text-shadow: 2px 2px #000;
+  overflow-wrap: anywhere;
+}
+
+.personality {
+  color: #d8c5ff;
+  font-size: 22px;
+  margin: 3px 0 10px;
+}
+
+.sprite {
+  font-size: clamp(75px, 10vw, 120px);
+  height: 130px;
+  line-height: 130px;
+  filter: drop-shadow(4px 5px 0 #000);
+  image-rendering: pixelated;
+}
+
+.left .sprite { transform: scaleX(-1); }
+
+.hp-label {
+  font-size: 22px;
+  margin: 6px 0;
+  color: #ffe77a;
+}
+
+.hp-track {
+  height: 20px;
+  padding: 3px;
+  background: #160f28;
+  border: 3px solid #fff;
+}
+
+.hp-fill {
+  height: 100%;
+  width: 100%;
+  background: #6ee58a;
+  transition: width .45s ease, background .3s;
+}
+
+#versus {
+  font-family: 'Press Start 2P', monospace;
+  color: #ffdc69;
+  font-size: clamp(18px, 3vw, 30px);
+  text-shadow: 3px 3px #a52d72;
+}
+
+#message {
+  min-height: 62px;
+  margin-top: 20px;
+  padding: 12px;
+  background: #100c20;
+  border: 3px solid #9275d5;
+  color: #fff;
+  text-align: center;
+  font-size: clamp(22px, 3vw, 32px);
+}
+
+#round {
+  margin-top: 10px;
+  text-align: center;
+  color: #bca8ff;
+  font-size: 20px;
+}
+
+#result {
+  display: none;
+  text-align: center;
+  margin-top: 14px;
+  color: #ffe77a;
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(13px, 2vw, 20px);
+  line-height: 1.8;
+  text-shadow: 3px 3px #a52d72;
+}
+
+.attack-left { animation: attackLeft .55s ease; }
+.attack-right { animation: attackRight .55s ease; }
+
+@keyframes attackLeft {
+  0%,100% { transform: scaleX(-1) translateX(0); }
+  45% { transform: scaleX(-1) translateX(-55px) rotate(-12deg); }
+}
+
+@keyframes attackRight {
+  0%,100% { transform: translateX(0); }
+  45% { transform: translateX(-55px) rotate(12deg); }
+}
+
+.hit { animation: hit .35s ease; }
+
+@keyframes hit {
+  0%,100% { filter: drop-shadow(4px 5px 0 #000); }
+  50% { filter: drop-shadow(0 0 18px #ff4c79); transform: rotate(12deg); }
+}
+
+#arena.winner { animation: victory .7s ease; }
+
+@keyframes victory {
+  0%,100% { box-shadow: 0 0 0 8px #171126, 0 0 35px #a76bff; }
+  50% { box-shadow: 0 0 0 8px #171126, 0 0 65px #ffe77a; }
+}
+
+@media (max-width: 600px) {
+  #arena { padding: 12px; bottom: 3%; }
+  #fighters { gap: 8px; }
+  .sprite { height: 90px; line-height: 90px; }
+}
+</style>
+</head>
+
+<body>
+<div id="arena">
+  <div id="heading">★ BABY BRAWL ★</div>
+
+  <div id="fighters">
+    <div class="fighter left">
+      <div class="name" id="name1">Baby One</div>
+      <div class="personality" id="personality1"></div>
+      <div class="sprite" id="sprite1">👶</div>
+      <div class="hp-label" id="hpLabel1">HP 100 / 100</div>
+      <div class="hp-track"><div class="hp-fill" id="hp1"></div></div>
+    </div>
+
+    <div id="versus">VS</div>
+
+    <div class="fighter right">
+      <div class="name" id="name2">Baby Two</div>
+      <div class="personality" id="personality2"></div>
+      <div class="sprite" id="sprite2">👶</div>
+      <div class="hp-label" id="hpLabel2">HP 100 / 100</div>
+      <div class="hp-track"><div class="hp-fill" id="hp2"></div></div>
+    </div>
+  </div>
+
+  <div id="message">WHO WILL WIN?!</div>
+  <div id="round"></div>
+  <div id="result"></div>
+</div>
+
+<script>
+const API = '/brawlstate';
+const arena = document.getElementById('arena');
+
+let lastBattleId = null;
+let playbackTimer = null;
+let hideTimer = null;
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function showArena() {
+  clearTimeout(hideTimer);
+  arena.classList.add('visible');
+}
+
+function hideArena() {
+  arena.classList.remove('visible');
+}
+
+function setMessage(message) {
+  document.getElementById('message').textContent =
+    message || 'A mysterious baby move!';
+}
+
+function setHP(side, hp) {
+  const number = Math.max(0, Math.min(100, Number(hp) || 0));
+  const fill = document.getElementById('hp' + side);
+  fill.style.width = number + '%';
+  fill.style.background =
+    number > 50 ? '#6ee58a' : number > 20 ? '#ffdc69' : '#ff5575';
+
+  document.getElementById('hpLabel' + side).textContent =
+    'HP ' + number + ' / 100';
+}
+
+function animate(id, className) {
+  const element = document.getElementById(id);
+  element.classList.remove(className);
+  void element.offsetWidth;
+  element.classList.add(className);
+}
+
+function identifySide(value, fighter1, fighter2) {
+  if (!value) return null;
+  const text = String(value).toLowerCase();
+
+  if (text === 'fighter1' || text === 'attacker1') return 1;
+  if (text === 'fighter2' || text === 'attacker2') return 2;
+  if (text === String(fighter1.name).toLowerCase()) return 1;
+  if (text === String(fighter2.name).toLowerCase()) return 2;
+
+  return null;
+}
+
+async function playBattle(battle) {
+  const f1 = battle.fighter1;
+  const f2 = battle.fighter2;
+
+  if (!f1 || !f2) return;
+
+  clearTimeout(playbackTimer);
+  clearTimeout(hideTimer);
+  showArena();
+
+  document.getElementById('result').style.display = 'none';
+  arena.classList.remove('winner');
+
+  document.getElementById('name1').textContent = f1.name || 'Baby One';
+  document.getElementById('name2').textContent = f2.name || 'Baby Two';
+  document.getElementById('personality1').textContent = f1.personality || '';
+  document.getElementById('personality2').textContent = f2.personality || '';
+
+  setHP(1, 100);
+  setHP(2, 100);
+  document.getElementById('round').textContent = 'GET READY...';
+  setMessage('THE BABIES ARE ENTERING THE ARENA!');
+
+  await sleep(1800);
+
+  const log = Array.isArray(battle.log) ? battle.log : [];
+  let currentRound = 0;
+
+  for (const event of log) {
+    if (!arena.classList.contains('visible')) return;
+
+    const message = event.message || event.text || 'A baby makes a move!';
+    setMessage(message);
+
+    if (event.round && event.round !== currentRound) {
+      currentRound = event.round;
+      document.getElementById('round').textContent =
+        'ROUND ' + currentRound;
+    }
+
+    let attacker = identifySide(
+      event.attacker || event.attackerName || event.attackerBaby,
+      f1, f2
+    );
+
+    let defender = identifySide(
+      event.defender || event.defenderName || event.defenderBaby,
+      f1, f2
+    );
+
+    if (attacker) animate('sprite' + attacker, attacker === 1 ? 'attack-left' : 'attack-right');
+    if (defender) animate('sprite' + defender, 'hit');
+
+    if (event.defenderHP !== undefined && defender) {
+      setHP(defender, event.defenderHP);
+    } else if (event.damage && defender) {
+      const current = Number(
+        document.getElementById('hpLabel' + defender).textContent.match(/\d+/)?.[0] || 100
+      );
+      setHP(defender, current - Number(event.damage));
+    }
+
+    if (event.attackerHP !== undefined && attacker) {
+      setHP(attacker, event.attackerHP);
+    }
+
+    await sleep(1500);
+  }
+
+  setHP(1, f1.hp);
+  setHP(2, f2.hp);
+
+  const result = document.getElementById('result');
+  result.style.display = 'block';
+
+  if (battle.status === 'draw' || (!battle.winner && f1.hp === f2.hp)) {
+    result.textContent = 'IT’S A DRAW! BOTH BABIES ARE CHAOS!';
+  } else {
+   const winner = (typeof battle.winner === 'string' ? battle.winner : battle.winner?.name) ||
+      (f1.hp > f2.hp ? f1.name : f2.name);
+    result.textContent = '🏆 ' + winner + ' WINS! 🏆';
+  }
+
+  document.getElementById('round').textContent = 'BATTLE COMPLETE!';
+  setMessage('WHAT A FIGHT!');
+  arena.classList.add('winner');
+
+  hideTimer = setTimeout(hideArena, 20000);
+}
+
+async function checkForBattle() {
+  try {
+    const response = await fetch(API + '?t=' + Date.now(), {
+      cache: 'no-store'
+    });
+
+    if (!response.ok) return;
+
+    const battle = await response.json();
+
+    if (!battle || !battle.battleId || !battle.fighter1 || !battle.fighter2) {
+      return;
+    }
+
+    if (battle.battleId === lastBattleId) return;
+
+    lastBattleId = battle.battleId;
+    await playBattle(battle);
+
+  } catch (error) {
+    console.log('Waiting for Baby Brawl...', error);
+  }
+}
+
+checkForBattle();
+setInterval(checkForBattle, 2000);
+</script>
+</body>
+</html>
