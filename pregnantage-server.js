@@ -339,6 +339,8 @@ app.get("/deliver", auth, async (req, res, next) => {
     }
 
     const isSubscriber = await isTwitchSubscriber(user.id);
+    const isTwins = Math.random() < 0.05;
+const babyCount = isTwins ? 2 : 1;
 const babyPersonalities = [
   "a chaotic little gremlin 👹",
   "a sleepy cuddlebug 😴",
@@ -357,9 +359,8 @@ const babyPersonalities = [
   "a future world conqueror 🌎"
 ];
 
-const personality = babyPersonalities[
-  Math.floor(Math.random() * babyPersonalities.length)
-];
+const getRandomPersonality = () =>
+  babyPersonalities[Math.floor(Math.random() * babyPersonalities.length)];
     const randomNames = [
       "Luna", "Poppy", "Mochi", "Daisy", "Clover",
       "Pickles", "Waffles", "Noodle", "Biscuit", "Tater Tot",
@@ -368,16 +369,15 @@ const personality = babyPersonalities[
       "Goblin", "Beans", "Crumpet", "Jellybean", "Button"
     ];
 
-    const randomName = randomNames[
-      Math.floor(Math.random() * randomNames.length)
-    ];
+    const getRandomName = () =>
+  randomNames[Math.floor(Math.random() * randomNames.length)];
 
     const result = await pool.query(
       `UPDATE chatters
-       SET pregnancy_started_at = NULL, babies = babies + 1
-       WHERE twitch_id = $1 AND pregnancy_started_at IS NOT NULL
-       RETURNING username, babies`,
-      [user.id]
+ SET pregnancy_started_at = NULL, babies = babies + $2
+ WHERE twitch_id = $1 AND pregnancy_started_at IS NOT NULL
+ RETURNING username, babies`,
+[user.id, babyCount]
     );
 
     if (!result.rowCount) {
@@ -386,26 +386,42 @@ const personality = babyPersonalities[
 
     const updated = result.rows[0];
 
-    await pool.query(
-  `INSERT INTO baby_names
-   (twitch_id, baby_number, baby_name, can_custom_name, personality)
-   VALUES ($1, $2, $3, $4, $5)
-   ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
-  [
-    user.id,
-    updated.babies,
-    isSubscriber ? null : randomName,
-    isSubscriber,
-    personality
-  ]
+   const firstBabyNumber = updated.babies - babyCount + 1;
+const deliveredBabies = [];
+
+for (let i = 0; i < babyCount; i++) {
+  const babyNumber = firstBabyNumber + i;
+  const personality = getRandomPersonality();
+  const babyName = isSubscriber ? null : getRandomName();
+
+  await pool.query(
+    `INSERT INTO baby_names
+     (twitch_id, baby_number, baby_name, can_custom_name, personality)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
+    [user.id, babyNumber, babyName, isSubscriber, personality]
+  );
+
+  deliveredBabies.push({ babyNumber, babyName, personality });
+}
+
+    const babyDetails = deliveredBabies
+  .map(baby =>
+    isSubscriber
+      ? `Baby #${baby.babyNumber}: ${baby.personality}`
+      : `Baby #${baby.babyNumber}, named ${baby.babyName}: ${baby.personality}`
+  )
+  .join(" | ");
+
+if (isTwins) {
+  return res.send(
+    `🎊 SURPRISE! @${updated.username} had TWINS! 👶👶 ${babyDetails} ${isSubscriber ? "💖 Subscriber perk: name each baby with !namebaby <name>!" : ""} Ready to get pregnant again? !getpregnant 🤱`
+  );
+}
+
+return res.send(
+  `🎊 IT'S A BABY! @${updated.username} delivered ${babyDetails}! ${isSubscriber ? "💖 Subscriber perk: choose your baby's name with !namebaby <name>!" : ""} Ready to get pregnant again? !getpregnant 🤱`
 );
-
-    if (isSubscriber) {
-     return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}! 💖 Personality: ${personality}! Subscriber perk unlocked: choose your baby's name with !namebaby <name> 🎀 Ready to get pregnant again? !getpregnant 🤱`);
-    }
-
-    return res.send(`🎊 IT'S A BABY! @${updated.username} delivered baby #${updated.babies}, named ${randomName}! 🎲 Personality: ${personality}! Ready to get pregnant again? !getpregnant 🤱`);
-
   } catch (err) { next(err); }
 });
 // PRIVATE DIAGNOSTIC ROUTE: Keep for future filter testing.
