@@ -477,7 +477,7 @@ app.get("/mybabies", auth, async (req, res, next) => {
     if (!user) return res.send("Couldn't identify that chatter.");
 
     const result = await pool.query(
-      `SELECT baby_number, baby_name
+      `SELECT baby_number, baby_name, personality
        FROM baby_names
        WHERE twitch_id = $1
        ORDER BY baby_number ASC`,
@@ -489,7 +489,7 @@ app.get("/mybabies", auth, async (req, res, next) => {
     }
 
     const babies = result.rows
-      .map(baby => `#${baby.baby_number} ${baby.baby_name || "Unnamed"}`)
+      .map(baby => `#${baby.baby_number} ${baby.baby_name || "Unnamed"} (${baby.personality || "Personality unknown"})`)
       .join(", ");
 
     return res.send(`👶 @${user.name}'s Baby Collection: ${babies} | Total: ${result.rowCount} babies! 🎀`);
