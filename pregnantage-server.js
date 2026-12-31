@@ -12,9 +12,258 @@ const slurFilter = new Profanease({
   categories: [Category.SLUR]
 });
 const app = express();
+app.use(express.static("public"));
 const PORT = process.env.PORT || 3000;
 const SECRET = process.env.API_SECRET;
 const DATABASE_URL = process.env.DATABASE_URL;
+const babyBattleMoves = {
+  "a chaotic little gremlin 👹": {
+    name: "Chaos Bite",
+    power: 25,
+    effect: "drain"
+  },
+  "a sleepy cuddlebug 😴": {
+    name: "Nap Time",
+    power: 18,
+    effect: "stun"
+  },
+  "a tiny mastermind 🧠": {
+    name: "500 IQ Play",
+    power: 24,
+    effect: "boost"
+  },
+  "a drama queen 🎭": {
+    name: "Dramatic Breakdown",
+    power: 22,
+    effect: "stun"
+  },
+  "a snack enthusiast 🍕": {
+    name: "Flying Pizza",
+    power: 23,
+    effect: "heal"
+  },
+  "a future Twitch superstar 🎮": {
+    name: "Chat Raid",
+    power: 26,
+    effect: "boost"
+  },
+  "a mischievous troublemaker 😈": {
+    name: "Diaper Ambush",
+    power: 25,
+    effect: "drain"
+  },
+  "a sweet little angel 😇": {
+    name: "Divine Intervention",
+    power: 20,
+    effect: "heal"
+  },
+  "a tiny fashion icon 👑": {
+    name: "Slay the Runway",
+    power: 23,
+    effect: "dodge"
+  },
+  "an agent of pure chaos 💥": {
+    name: "EXPLOSION!",
+    power: 30,
+    effect: "none"
+  },
+  "a curious little explorer 🔎": {
+    name: "Surprise Discovery",
+    power: 22,
+    effect: "dodge"
+  },
+  "a miniature comedian 😂": {
+    name: "Dad Joke Attack",
+    power: 20,
+    effect: "stun"
+  },
+  "a tiny diva 💅": {
+    name: "Hair Flip",
+    power: 24,
+    effect: "dodge"
+  },
+  "a suspiciously innocent baby 🥺": {
+    name: "Weaponized Cuteness",
+    power: 21,
+    effect: "stun"
+  },
+  "a future world conqueror 🌎": {
+    name: "Tiny Apocalypse",
+    power: 30,
+    effect: "boost"
+  }
+};
+function getBabyBattleMove(personality) {
+  return babyBattleMoves[personality] || {
+    name: "Tiny Tantrum",
+    power: 15,
+    effect: "none"
+  };
+}
+
+function createBabyFighter(baby) {
+  return {
+    twitchId: baby.twitch_id,
+    babyNumber: baby.baby_number,
+    name: baby.baby_name || `Baby #${baby.baby_number}`,
+    personality: baby.personality || "a chaotic little gremlin 👹",
+    hp: 100,
+    maxHp: 100,
+    wins: 0,
+    losses: 0,
+    stunned: false,
+    dodging: false,
+    boosted: false
+  };
+}
+
+function calculateBabyDamage(move) {
+  const critical = Math.random() < 0.15;
+  const damage = Math.floor(move.power * (0.8 + Math.random() * 0.4));
+
+  return {
+    damage: critical ? damage * 2 : damage,
+    critical
+  };
+}
+
+function updateBabyHP(fighter, amount) {
+  fighter.hp = Math.max(0, Math.min(fighter.maxHp, fighter.hp + amount));
+  return fighter.hp;
+}
+
+function executeBabyTurn(attacker, defender) {
+  if (attacker.stunned) {
+    attacker.stunned = false;
+    return {
+      message: `${attacker.name} is too stunned to move!`,
+      damage: 0
+    };
+  }
+
+  if (defender.dodging) {
+    defender.dodging = false;
+    return {
+      message: `${defender.name} dodged the attack!`,
+      damage: 0
+    };
+  }
+
+  const move = getBabyBattleMove(attacker.personality);
+  const boosted = attacker.boosted === true;
+
+  const attack = calculateBabyDamage({
+    ...move,
+    power: boosted ? Math.round(move.power * 1.5) : move.power
+  });
+
+  attacker.boosted = false;
+  updateBabyHP(defender, -attack.damage);
+
+  let effectText = "";
+
+  switch (move.effect) {
+    case "drain":
+      updateBabyHP(attacker, Math.ceil(attack.damage * 0.3));
+      effectText = "stole some HP!";
+      break;
+
+    case "heal":
+      updateBabyHP(attacker, 18);
+      effectText = "healed with a little snack!";
+      break;
+
+    case "stun":
+      if (Math.random() < 0.3) {
+        defender.stunned = true;
+        effectText = "stunned the opponent!";
+      }
+      break;
+
+    case "dodge":
+      attacker.dodging = true;
+      effectText = "is preparing to dodge the next attack!";
+      break;
+
+    case "boost":
+      attacker.boosted = true;
+      effectText = "powered up for the next attack!";
+      break;
+  }
+
+  return {
+    attacker: attacker.name,
+    defender: defender.name,
+    move: move.name,
+    damage: attack.damage,
+    critical: attack.critical,
+    effectText,
+    defenderHP: defender.hp,
+    attackerHP: attacker.hp
+  };
+}
+
+function runBabyBattleRound(battle) {
+  const firstAttack = executeBabyTurn(battle.fighter1, battle.fighter2);
+  battle.log.push(firstAttack);
+
+  if (battle.fighter2.hp <= 0) {
+    battle.winner = battle.fighter1;
+    battle.status = "completed";
+    return battle;
+  }
+
+  const secondAttack = executeBabyTurn(battle.fighter2, battle.fighter1);
+  battle.log.push(secondAttack);
+
+  if (battle.fighter1.hp <= 0) {
+    battle.winner = battle.fighter2;
+    battle.status = "completed";
+    return battle;
+  }
+
+  return battle;
+}
+function runBabyBattle(fighter1, fighter2) {
+  const battle = {
+    fighter1,
+    fighter2,
+    log: [],
+    winner: null,
+    status: "active",
+    rounds: 0
+  };
+
+  const maxRounds = 20;
+
+  while (battle.status === "active" && battle.rounds < maxRounds) {
+    battle.rounds++;
+    runBabyBattleRound(battle);
+  }
+
+  if (battle.status === "active") {
+    if (fighter1.hp > fighter2.hp) {
+      battle.winner = fighter1;
+    } else if (fighter2.hp > fighter1.hp) {
+      battle.winner = fighter2;
+    }
+
+    battle.status = battle.winner ? "completed" : "draw";
+  }
+
+  return battle;
+}
+async function getBabyFighters(twitchId) {
+  const result = await pool.query(
+    `SELECT twitch_id, baby_number, baby_name, personality
+     FROM baby_names
+     WHERE twitch_id = $1
+     ORDER BY baby_number ASC`,
+    [twitchId]
+  );
+
+  return result.rows.map(createBabyFighter);
+}
 function normalizeBabyName(value) {
   return String(value)
     .toLowerCase()
@@ -250,6 +499,282 @@ function progress(startedAt) {
     due
   };
 }
+
+app.get("/brawl", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) {
+      return res.send("I need your Twitch user ID and username to start a Baby Brawl! 👶");
+    }
+
+    const targetName = String(req.query.target || "")
+      .trim()
+      .replace(/^@/, "");
+
+    if (!targetName || targetName.length > 25) {
+      return res.send("Usage: !brawl @opponent");
+    }
+
+    const challenger = await ensureUser(user);
+
+    const targetResult = await pool.query(
+      "SELECT twitch_id, username FROM chatters WHERE LOWER(username) = LOWER($1) LIMIT 1",
+      [targetName]
+    );
+
+    if (!targetResult.rowCount) {
+      return res.send(`I don't have a record for @${targetName} yet! They need to use a Pregnantage command first.`);
+    }
+
+    const opponent = targetResult.rows[0];
+
+    if (challenger.twitch_id === opponent.twitch_id) {
+      return res.send("You can't challenge yourself to a Baby Brawl! 🤡");
+    }
+
+    const challengerBabies = await getBabyFighters(challenger.twitch_id);
+    const opponentBabies = await getBabyFighters(opponent.twitch_id);
+
+    if (!challengerBabies.length) {
+      return res.send(`@${challenger.username}, you need a delivered baby before you can brawl! 👶`);
+    }
+
+    if (!opponentBabies.length) {
+      return res.send(`@${opponent.username} needs a delivered baby before they can brawl!`);
+    }
+
+    const client = await pool.connect();
+
+try {
+  await client.query("BEGIN");
+
+  const lockIds = [
+    challenger.twitch_id,
+    opponent.twitch_id
+  ].sort();
+
+  await client.query(
+    "SELECT pg_advisory_xact_lock(74201, hashtext($1))",
+    [lockIds[0]]
+  );
+
+  await client.query(
+    "SELECT pg_advisory_xact_lock(74201, hashtext($1))",
+    [lockIds[1]]
+  );
+
+  const activeBattle = await client.query(
+    `SELECT id FROM baby_battles
+     WHERE status IN ('challenge_pending', 'active')
+       AND expires_at > NOW()
+       AND (
+         challenger_twitch_id = $1
+         OR opponent_twitch_id = $1
+         OR challenger_twitch_id = $2
+         OR opponent_twitch_id = $2
+       )
+     LIMIT 1`,
+    [challenger.twitch_id, opponent.twitch_id]
+  );
+
+  if (activeBattle.rowCount) {
+    await client.query("ROLLBACK");
+    return res.send("One of these chatters is already involved in a Baby Brawl! ⚔️");
+  }
+
+  const battleId = crypto.randomUUID();
+
+  await client.query(
+    `INSERT INTO baby_battles
+     (id, challenger_twitch_id, opponent_twitch_id, status, expires_at)
+     VALUES ($1, $2, $3, 'challenge_pending', NOW() + INTERVAL '60 seconds')`,
+    [battleId, challenger.twitch_id, opponent.twitch_id]
+  );
+
+  await client.query("COMMIT");
+
+} catch (err) {
+  await client.query("ROLLBACK");
+  throw err;
+} finally {
+  client.release();
+}
+    return res.send(
+      `⚔️ BABY BRAWL CHALLENGE! @${challenger.username} challenges @${opponent.username}! @${opponent.username}, type !acceptbrawl to accept or !declinebrawl to run away! You have 60 seconds! 👶`
+    );
+
+  } catch (err) {
+    next(err);
+  }
+});
+app.get("/acceptbrawl", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) {
+      return res.send("I need your Twitch user ID and username to accept a Baby Brawl! 👶");
+    }
+
+    const result = await pool.query(
+  `UPDATE baby_battles
+   SET status = 'active', updated_at = NOW()
+   WHERE id = (
+     SELECT id
+     FROM baby_battles
+     WHERE opponent_twitch_id = $1
+       AND status = 'challenge_pending'
+       AND expires_at > NOW()
+     ORDER BY created_at DESC
+     LIMIT 1
+     FOR UPDATE
+   )
+   AND status = 'challenge_pending'
+   AND expires_at > NOW()
+   RETURNING *`,
+  [user.id]
+);
+    if (!result.rowCount) {
+      return res.send("You don't have an active Baby Brawl challenge to accept! 🤷");
+    }
+
+    const battle = result.rows[0];
+
+    const challengerBabies = await getBabyFighters(battle.challenger_twitch_id);
+    const opponentBabies = await getBabyFighters(battle.opponent_twitch_id);
+
+    if (!challengerBabies.length || !opponentBabies.length) {
+      await pool.query(
+        "UPDATE baby_battles SET status = 'cancelled', updated_at = NOW() WHERE id = $1",
+        [battle.id]
+      );
+
+      return res.send("This Baby Brawl was cancelled because a fighter has no delivered babies! 👶");
+    }
+
+    const fighter1 = challengerBabies[Math.floor(Math.random() * challengerBabies.length)];
+    const fighter2 = opponentBabies[Math.floor(Math.random() * opponentBabies.length)];
+
+    const battleResult = runBabyBattle(fighter1, fighter2);
+
+    await pool.query(
+      `UPDATE baby_battles
+       SET challenger_baby_number = $2,
+           opponent_baby_number = $3,
+           status = $4,
+           winner_twitch_id = $5,
+           battle_state = $6,
+           battle_log = $7,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [
+        battle.id,
+        fighter1.babyNumber,
+        fighter2.babyNumber,
+        battleResult.status,
+        battleResult.winner ? battleResult.winner.twitchId : null,
+        JSON.stringify({
+          fighter1: battleResult.fighter1,
+          fighter2: battleResult.fighter2,
+          rounds: battleResult.rounds
+        }),
+        JSON.stringify(battleResult.log)
+      ]
+    );
+
+    if (battleResult.status === "draw") {
+      return res.send(
+        `🤝 BABY BRAWL DRAW! ${fighter1.name} and ${fighter2.name} exhausted each other!`
+      );
+    }
+
+    return res.send(
+      `🏆 BABY BRAWL WINNER! ${battleResult.winner.name} wins after ${battleResult.rounds} round(s)! 🎉`
+    );
+
+  } catch (err) {
+    next(err);
+  }
+});
+app.get("/declinebrawl", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) {
+      return res.send("I need your Twitch user ID and username to decline a Baby Brawl.");
+    }
+
+    const result = await pool.query(
+      `UPDATE baby_battles
+       SET status = 'declined', updated_at = NOW()
+       WHERE id = (
+         SELECT id
+         FROM baby_battles
+         WHERE opponent_twitch_id = $1
+           AND status = 'challenge_pending'
+           AND expires_at > NOW()
+         ORDER BY created_at DESC
+         LIMIT 1
+       )
+       RETURNING id`,
+      [user.id]
+    );
+
+    if (!result.rowCount) {
+      return res.send("You don't have an active Baby Brawl challenge to decline! 🤷");
+    }
+
+    return res.send("🏳️ Baby Brawl declined! Someone's afraid of a little diaper warfare! 😂");
+
+  } catch (err) {
+    next(err);
+  }
+});
+app.get("/brawlstate", async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+
+    const result = await pool.query(
+      `SELECT id, status, winner_twitch_id, battle_state, battle_log
+       FROM baby_battles
+       WHERE status IN ('completed', 'draw')
+       ORDER BY updated_at DESC
+       LIMIT 1`
+    );
+
+    if (!result.rowCount) {
+      return res.json({ status: "idle" });
+    }
+
+    const battle = result.rows[0];
+    const state = battle.battle_state || {};
+    const winner =
+  battle.winner_twitch_id === state.fighter1?.twitchId
+    ? state.fighter1.name
+    : battle.winner_twitch_id === state.fighter2?.twitchId
+      ? state.fighter2.name
+      : null;
+
+    const publicFighter = fighter => fighter ? ({
+      name: fighter.name,
+      personality: fighter.personality,
+      babyNumber: fighter.babyNumber,
+      hp: fighter.hp,
+      maxHp: fighter.maxHp
+    }) : null;
+
+ return res.json({
+  battleId: battle.id,
+  status: battle.status,
+  winner,
+  fighter1: publicFighter(state.fighter1),
+  fighter2: publicFighter(state.fighter2),
+  rounds: state.rounds,
+  log: battle.battle_log || []
+});
+
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.get("/getpregnant", auth, async (req, res, next) => {
   try {
     const user = userParams(req);
@@ -274,6 +799,7 @@ app.get("/getpregnant", auth, async (req, res, next) => {
 
   } catch (err) { next(err); }
 });
+
 const pregnancySymptoms = [
   "is craving an entire Costco. 🛒",
   "has a baby doing parkour in their womb. 🤸",
