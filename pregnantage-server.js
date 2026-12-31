@@ -388,7 +388,7 @@ const getRandomPersonality = () =>
 
    const firstBabyNumber = updated.babies - babyCount + 1;
 const deliveredBabies = [];
-
+const deliveryId = crypto.randomUUID();
 for (let i = 0; i < babyCount; i++) {
   const babyNumber = firstBabyNumber + i;
   const personality = getRandomPersonality();
@@ -396,10 +396,10 @@ for (let i = 0; i < babyCount; i++) {
 
   await pool.query(
     `INSERT INTO baby_names
-     (twitch_id, baby_number, baby_name, can_custom_name, personality)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
-    [user.id, babyNumber, babyName, isSubscriber, personality]
+ (twitch_id, baby_number, baby_name, can_custom_name, personality, delivery_id)
+ VALUES ($1, $2, $3, $4, $5, $6)
+ ON CONFLICT (twitch_id, baby_number) DO NOTHING`,
+[user.id, babyNumber, babyName, isSubscriber, personality, deliveryId]
   );
 
   deliveredBabies.push({ babyNumber, babyName, personality });
@@ -509,6 +509,120 @@ app.get("/mybabies", auth, async (req, res, next) => {
       .join(", ");
 
     return res.send(`👶 @${user.name}'s Baby Collection: ${babies} | Total: ${result.rowCount} babies! 🎀`);
+  } catch (err) { next(err); }
+});
+app.get("/babyfamily", auth, async (req, res, next) => {
+  try {
+    const user = userParams(req);
+    if (!user) return res.send("Couldn't identify that chatter.");
+
+    const result = await pool.query(
+      `SELECT baby_number, baby_name, personality, delivery_id
+       FROM baby_names
+       WHERE twitch_id = $1
+       ORDER BY baby_number ASC`,
+      [user.id]
+    );
+
+    if (!result.rowCount) {
+      return res.send(`@${user.name}, you don't have a family tree yet! 🤰`);
+    }
+
+    const authResult = await pool.query(
+      `SELECT broadcaster_id FROM twitch_auth WHERE id = 1`
+    );
+
+    if (!authResult.rowCount) {
+      throw new Error("Twitch account is not connected.");
+    }
+
+    const broadcasterId = authResult.rows[0].broadcaster_id;
+    const token = await getTwitchAccessToken();
+
+    const deliveries = new Map();
+
+for (const baby of result.rows) {
+  const key = baby.delivery_id || `single-${baby.baby_number}`;
+
+  if (!deliveries.has(key)) {
+    deliveries.set(key, []);
+  }
+
+  deliveries.get(key).push(baby);
+}
+
+const babyLines = [];
+const deliveryGroups = [...deliveries.values()];
+
+deliveryGroups.forEach((babies, index) => {
+  const isLastDelivery = index === deliveryGroups.length - 1;
+  const branch = isLastDelivery ? "└──" : "├──";
+  const childBranch = isLastDelivery ? "    " : "│   ";
+
+  if (babies.length > 1) {
+    babyLines.push(`${branch} 👶 Twins!`);
+
+    babies.forEach((baby, babyIndex) => {
+      const babyBranch = babyIndex === babies.length - 1 ? "└──" : "├──";
+
+      babyLines.push(
+        `${childBranch}${babyBranch} #${baby.baby_number} ${baby.baby_name || "Unnamed"} (${baby.personality || "Personality unknown"})`
+      );
+    });
+  } else {
+    const baby = babies[0];
+
+    babyLines.push(
+      `${branch} #${baby.baby_number} ${baby.baby_name || "Unnamed"} (${baby.personality || "Personality unknown"})`
+    );
+  }
+});
+
+    const messages = [];
+    let currentMessage = `👶 @${user.name}'s Baby Family\n`;
+
+    for (const line of babyLines) {
+      if ((currentMessage + line + "\n").length > 450) {
+        messages.push(currentMessage);
+        currentMessage = `👶 @${user.name}'s Family (continued)\n`;
+      }
+
+      currentMessage += line + "\n";
+    }
+
+    if (currentMessage.trim()) {
+      messages.push(currentMessage);
+    }
+
+    for (let i = 0; i < messages.length; i++) {
+      const response = await fetch(
+        "https://api.twitch.tv/helix/chat/messages",
+        {
+          method: "POST",
+          headers: {
+            "Client-ID": process.env.TWITCH_CLIENT_ID,
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            broadcaster_id: broadcasterId,
+            sender_id: broadcasterId,
+            message: messages[i]
+          })
+        }
+      );
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(`Twitch chat message failed: ${error}`);
+      }
+
+      if (i < messages.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, 1100));
+      }
+    }
+
+    return res.send(`@${user.name}'s family tree has been posted! 👶`);
   } catch (err) { next(err); }
 });
 app.get("/babyboard", auth, async (req, res, next) => {
@@ -806,6 +920,10 @@ async function start() {
   await pool.query(`
   ALTER TABLE baby_names
   ADD COLUMN IF NOT EXISTS personality TEXT
+`);
+  await pool.query(`
+  ALTER TABLE baby_names
+  ADD COLUMN IF NOT EXISTS delivery_id UUID
 `);
   await pool.query(`
   ALTER TABLE baby_names
