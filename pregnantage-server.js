@@ -766,7 +766,10 @@ async function start() {
       PRIMARY KEY (twitch_id, baby_number)
     )
   `);
-  
+  await pool.query(`
+  ALTER TABLE baby_names
+  ADD COLUMN IF NOT EXISTS personality TEXT
+`);
   await pool.query(`
   ALTER TABLE baby_names
   ADD COLUMN IF NOT EXISTS can_custom_name BOOLEAN NOT NULL DEFAULT FALSE
